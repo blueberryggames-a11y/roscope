@@ -1,0 +1,895 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RobloxScope — Player Lookup</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;600;700&family=Orbitron:wght@700;900&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
+
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:       #0b0d12;
+      --surface:  #111420;
+      --card:     #161a26;
+      --border:   #232842;
+      --accent:   #e84545;
+      --accent2:  #ff7c3a;
+      --glow:     rgba(232,69,69,.45);
+      --text:     #e8eaf4;
+      --muted:    #7a7f9a;
+      --green:    #39d98a;
+      --blue:     #4da6ff;
+      --gold:     #ffd166;
+    }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      font-family: 'Rajdhani', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* ─── animated grid background ─── */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(232,69,69,.04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(232,69,69,.04) 1px, transparent 1px);
+      background-size: 44px 44px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* ─── floating orbs ─── */
+    .orb {
+      position: fixed;
+      border-radius: 50%;
+      filter: blur(90px);
+      pointer-events: none;
+      z-index: 0;
+      animation: drift 18s ease-in-out infinite alternate;
+    }
+    .orb1 { width: 480px; height: 480px; background: rgba(232,69,69,.12); top: -120px; left: -100px; animation-duration: 22s; }
+    .orb2 { width: 360px; height: 360px; background: rgba(77,166,255,.10); bottom: -80px; right: -60px; animation-duration: 18s; animation-delay: -6s; }
+    .orb3 { width: 260px; height: 260px; background: rgba(255,124,58,.08); top: 50%; left: 60%; animation-duration: 26s; animation-delay: -12s; }
+
+    @keyframes drift {
+      from { transform: translate(0,0) scale(1); }
+      to   { transform: translate(40px, 30px) scale(1.08); }
+    }
+
+    /* ─── layout ─── */
+    .wrapper {
+      position: relative;
+      z-index: 1;
+      max-width: 980px;
+      margin: 0 auto;
+      padding: 0 20px 80px;
+    }
+
+    /* ─── hero header ─── */
+    header {
+      text-align: center;
+      padding: 64px 0 40px;
+      animation: fadeDown .7s ease both;
+    }
+
+    .logo-tag {
+      display: inline-block;
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 11px;
+      letter-spacing: .2em;
+      text-transform: uppercase;
+      color: var(--accent);
+      border: 1px solid var(--accent);
+      padding: 4px 12px;
+      border-radius: 2px;
+      margin-bottom: 18px;
+      opacity: .85;
+    }
+
+    h1 {
+      font-family: 'Orbitron', sans-serif;
+      font-size: clamp(32px, 6vw, 64px);
+      font-weight: 900;
+      letter-spacing: -.02em;
+      line-height: 1;
+      background: linear-gradient(135deg, #fff 30%, var(--accent2) 70%, var(--accent));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      margin-bottom: 12px;
+    }
+
+    .subtitle {
+      color: var(--muted);
+      font-size: 16px;
+      letter-spacing: .04em;
+    }
+
+    /* ─── search bar ─── */
+    .search-area {
+      margin: 0 auto 52px;
+      max-width: 560px;
+      animation: fadeUp .7s .15s ease both;
+    }
+
+    .search-box {
+      display: flex;
+      gap: 0;
+      border: 1.5px solid var(--border);
+      border-radius: 6px;
+      overflow: hidden;
+      background: var(--surface);
+      transition: border-color .25s, box-shadow .25s;
+    }
+    .search-box:focus-within {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--glow);
+    }
+
+    #usernameInput {
+      flex: 1;
+      background: transparent;
+      border: none;
+      outline: none;
+      padding: 14px 18px;
+      font-family: 'Rajdhani', sans-serif;
+      font-size: 17px;
+      font-weight: 600;
+      color: var(--text);
+      letter-spacing: .03em;
+    }
+    #usernameInput::placeholder { color: var(--muted); font-weight: 400; }
+
+    #searchBtn {
+      background: var(--accent);
+      border: none;
+      cursor: pointer;
+      padding: 0 24px;
+      font-family: 'Orbitron', sans-serif;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: .1em;
+      color: #fff;
+      text-transform: uppercase;
+      transition: background .2s, box-shadow .2s;
+      white-space: nowrap;
+    }
+    #searchBtn:hover { background: #ff5a5a; box-shadow: 0 0 24px var(--glow); }
+    #searchBtn:active { transform: scale(.98); }
+    #searchBtn:disabled { background: var(--muted); cursor: not-allowed; box-shadow: none; }
+
+    .search-hint {
+      text-align: center;
+      margin-top: 10px;
+      font-size: 13px;
+      color: var(--muted);
+      font-family: 'IBM Plex Mono', monospace;
+    }
+
+    /* ─── error / loading states ─── */
+    #statusMsg {
+      text-align: center;
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 14px;
+      color: var(--accent);
+      min-height: 24px;
+      margin-bottom: 8px;
+      animation: pulse 1.4s ease infinite;
+    }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
+
+    /* ─── profile card ─── */
+    #profileSection { display: none; }
+    #profileSection.visible {
+      display: block;
+      animation: fadeUp .5s ease both;
+    }
+
+    .profile-hero {
+      display: flex;
+      gap: 28px;
+      align-items: flex-start;
+      background: var(--card);
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      padding: 28px;
+      margin-bottom: 24px;
+      position: relative;
+      overflow: hidden;
+    }
+    .profile-hero::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 3px;
+      background: linear-gradient(90deg, var(--accent), var(--accent2));
+    }
+
+    .avatar-wrap {
+      position: relative;
+      flex-shrink: 0;
+    }
+    .avatar-wrap img {
+      width: 110px;
+      height: 110px;
+      border-radius: 8px;
+      border: 2px solid var(--border);
+      display: block;
+      background: var(--surface);
+    }
+    .status-dot {
+      position: absolute;
+      bottom: 6px; right: 6px;
+      width: 14px; height: 14px;
+      border-radius: 50%;
+      border: 2.5px solid var(--card);
+    }
+    .status-dot.online  { background: var(--green); box-shadow: 0 0 8px var(--green); }
+    .status-dot.offline { background: var(--muted); }
+
+    .profile-info { flex: 1; min-width: 0; }
+
+    .username-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 6px;
+    }
+    .username-row h2 {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 24px;
+      font-weight: 700;
+      color: #fff;
+    }
+
+    .badge-verified {
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      color: #fff;
+      font-size: 10px;
+      font-family: 'IBM Plex Mono', monospace;
+      letter-spacing: .12em;
+      padding: 3px 9px;
+      border-radius: 3px;
+      text-transform: uppercase;
+      font-weight: 500;
+    }
+
+    .display-name {
+      color: var(--muted);
+      font-size: 15px;
+      margin-bottom: 10px;
+    }
+
+    .desc-text {
+      color: #abb0c8;
+      font-size: 15px;
+      line-height: 1.55;
+      margin-bottom: 14px;
+      max-height: 72px;
+      overflow: hidden;
+    }
+
+    .meta-row {
+      display: flex;
+      gap: 20px;
+      flex-wrap: wrap;
+    }
+    .meta-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 14px;
+      color: var(--muted);
+      font-family: 'IBM Plex Mono', monospace;
+    }
+    .meta-item svg { flex-shrink: 0; }
+
+    /* ─── stat cards grid ─── */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+      gap: 14px;
+      margin-bottom: 24px;
+    }
+
+    .stat-card {
+      background: var(--card);
+      border: 1.5px solid var(--border);
+      border-radius: 8px;
+      padding: 18px 16px;
+      text-align: center;
+      position: relative;
+      overflow: hidden;
+      transition: border-color .2s, transform .2s;
+      animation: fadeUp .4s ease both;
+    }
+    .stat-card:hover { border-color: var(--accent); transform: translateY(-3px); }
+    .stat-card::after {
+      content: '';
+      position: absolute;
+      bottom: 0; left: 0; right: 0;
+      height: 2px;
+      background: linear-gradient(90deg, var(--accent), var(--accent2));
+      transform: scaleX(0);
+      transition: transform .3s;
+    }
+    .stat-card:hover::after { transform: scaleX(1); }
+
+    .stat-icon { font-size: 22px; margin-bottom: 8px; }
+    .stat-value {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 22px;
+      font-weight: 700;
+      color: #fff;
+      margin-bottom: 4px;
+    }
+    .stat-label {
+      font-size: 12px;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: .1em;
+      font-family: 'IBM Plex Mono', monospace;
+    }
+
+    /* ─── section heading ─── */
+    .section-title {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: .15em;
+      text-transform: uppercase;
+      color: var(--accent);
+      margin-bottom: 14px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .section-title::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: var(--border);
+    }
+
+    /* ─── recent badges ─── */
+    .badges-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      gap: 12px;
+      margin-bottom: 24px;
+    }
+
+    .badge-card {
+      background: var(--card);
+      border: 1.5px solid var(--border);
+      border-radius: 8px;
+      padding: 14px;
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      transition: border-color .2s, transform .2s;
+      animation: fadeUp .4s ease both;
+    }
+    .badge-card:hover { border-color: var(--gold); transform: translateY(-2px); }
+    .badge-card img {
+      width: 48px;
+      height: 48px;
+      border-radius: 6px;
+      object-fit: contain;
+      background: var(--surface);
+      flex-shrink: 0;
+    }
+    .badge-info { min-width: 0; }
+    .badge-name {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin-bottom: 3px;
+    }
+    .badge-game {
+      font-size: 12px;
+      color: var(--muted);
+      font-family: 'IBM Plex Mono', monospace;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .badge-date {
+      font-size: 11px;
+      color: var(--gold);
+      margin-top: 4px;
+      font-family: 'IBM Plex Mono', monospace;
+    }
+
+    /* ─── friends row ─── */
+    .friends-row {
+      display: flex;
+      gap: 14px;
+      flex-wrap: wrap;
+      margin-bottom: 24px;
+    }
+
+    .friend-card {
+      background: var(--card);
+      border: 1.5px solid var(--border);
+      border-radius: 8px;
+      padding: 14px 16px;
+      text-align: center;
+      width: 100px;
+      transition: border-color .2s, transform .2s;
+      animation: fadeUp .4s ease both;
+      cursor: default;
+    }
+    .friend-card:hover { border-color: var(--blue); transform: translateY(-3px); }
+    .friend-card img {
+      width: 54px;
+      height: 54px;
+      border-radius: 6px;
+      margin: 0 auto 8px;
+      display: block;
+      background: var(--surface);
+    }
+    .friend-name {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text);
+      word-break: break-word;
+      line-height: 1.3;
+    }
+    .friend-status {
+      display: inline-block;
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      margin-top: 5px;
+    }
+    .friend-status.online  { background: var(--green); box-shadow: 0 0 6px var(--green); }
+    .friend-status.offline { background: var(--muted); }
+
+    /* ─── no data placeholder ─── */
+    .empty-state {
+      text-align: center;
+      padding: 32px;
+      color: var(--muted);
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 13px;
+      border: 1px dashed var(--border);
+      border-radius: 8px;
+    }
+
+    /* ─── roblox link button ─── */
+    .profile-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: transparent;
+      border: 1.5px solid var(--accent);
+      color: var(--accent);
+      font-family: 'Orbitron', sans-serif;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+      text-decoration: none;
+      padding: 9px 18px;
+      border-radius: 5px;
+      transition: background .2s, color .2s, box-shadow .2s;
+      margin-top: 16px;
+    }
+    .profile-link:hover { background: var(--accent); color: #fff; box-shadow: 0 0 20px var(--glow); }
+
+    /* ─── footer ─── */
+    footer {
+      text-align: center;
+      padding: 30px 0 0;
+      color: var(--muted);
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 12px;
+      border-top: 1px solid var(--border);
+      line-height: 1.8;
+    }
+
+    /* ─── animations ─── */
+    @keyframes fadeDown {
+      from { opacity:0; transform: translateY(-22px); }
+      to   { opacity:1; transform: translateY(0); }
+    }
+    @keyframes fadeUp {
+      from { opacity:0; transform: translateY(22px); }
+      to   { opacity:1; transform: translateY(0); }
+    }
+
+    /* staggered cards */
+    .stat-card:nth-child(1) { animation-delay: .05s }
+    .stat-card:nth-child(2) { animation-delay: .1s  }
+    .stat-card:nth-child(3) { animation-delay: .15s }
+    .stat-card:nth-child(4) { animation-delay: .2s  }
+    .stat-card:nth-child(5) { animation-delay: .25s }
+    .stat-card:nth-child(6) { animation-delay: .3s  }
+
+    /* ─── loader spinner ─── */
+    .spinner {
+      display: inline-block;
+      width: 18px; height: 18px;
+      border: 2.5px solid var(--border);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin .7s linear infinite;
+      vertical-align: middle;
+      margin-right: 8px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    @media (max-width: 600px) {
+      .profile-hero { flex-direction: column; }
+      .avatar-wrap img { width: 80px; height: 80px; }
+      .stat-card .stat-value { font-size: 18px; }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="orb orb1"></div>
+  <div class="orb orb2"></div>
+  <div class="orb orb3"></div>
+
+  <div class="wrapper">
+
+    <!-- ─── HEADER ─── -->
+    <header>
+      <div class="logo-tag">// roblox player lookup</div>
+      <h1>RobloxScope</h1>
+      <p class="subtitle">Search any player &amp; explore their profile</p>
+    </header>
+
+    <!-- ─── SEARCH ─── -->
+    <div class="search-area">
+      <div class="search-box">
+        <input
+          id="usernameInput"
+          type="text"
+          placeholder="Enter Roblox username…"
+          autocomplete="off"
+          spellcheck="false"
+        />
+        <button id="searchBtn" onclick="lookupPlayer()">Search</button>
+      </div>
+      <div class="search-hint">e.g. &nbsp;Builderman &nbsp;·&nbsp; CanadianStormChaser1</div>
+    </div>
+
+    <!-- ─── STATUS MESSAGE ─── -->
+    <div id="statusMsg"></div>
+
+    <!-- ─── PROFILE OUTPUT ─── -->
+    <div id="profileSection">
+
+      <!-- hero card -->
+      <div class="profile-hero" id="profileHero">
+        <div class="avatar-wrap">
+          <img id="avatarImg" src="" alt="avatar" />
+          <span class="status-dot offline" id="statusDot"></span>
+        </div>
+        <div class="profile-info">
+          <div class="username-row">
+            <h2 id="profileUsername"></h2>
+            <span class="badge-verified" id="verifiedBadge" style="display:none">Verified</span>
+          </div>
+          <div class="display-name" id="profileDisplayName"></div>
+          <div class="desc-text" id="profileDesc"></div>
+          <div class="meta-row" id="metaRow"></div>
+          <a id="robloxLink" class="profile-link" href="#" target="_blank" rel="noopener">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M5.075 0L0 18.925 18.925 24 24 5.075z"/></svg>
+            View on Roblox
+          </a>
+        </div>
+      </div>
+
+      <!-- stats row -->
+      <div class="section-title">Statistics</div>
+      <div class="stats-grid" id="statsGrid"></div>
+
+      <!-- recent badges -->
+      <div class="section-title" id="badgesTitle">Recent Badges</div>
+      <div class="badges-grid" id="badgesGrid"></div>
+
+      <!-- friends -->
+      <div class="section-title" id="friendsTitle">Friends</div>
+      <div class="friends-row" id="friendsRow"></div>
+
+    </div>
+
+    <!-- ─── FOOTER ─── -->
+    <footer>
+      <p>RobloxScope uses the public Roblox API &nbsp;·&nbsp; Not affiliated with Roblox Corporation</p>
+      <p style="margin-top:4px">Data fetched live via roblox.com &amp; roproxy.com</p>
+    </footer>
+
+  </div>
+
+  <script>
+    /* ─────────────────────────────────────────────────
+       ROBLOX API HELPERS
+       We use roproxy.com as a CORS-safe proxy for all
+       official Roblox API endpoints.
+    ──────────────────────────────────────────────────*/
+
+    const PROXY = 'https://users.roproxy.com';
+    const PROXY_THUMB = 'https://thumbnails.roproxy.com';
+    const PROXY_BADGES = 'https://badges.roproxy.com';
+    const PROXY_FRIENDS = 'https://friends.roproxy.com';
+    const PROXY_PRESENCE = 'https://presence.roproxy.com';
+
+    function fmt(n) {
+      if (n == null) return '—';
+      if (n >= 1_000_000) return (n/1_000_000).toFixed(1) + 'M';
+      if (n >= 1_000) return (n/1_000).toFixed(1) + 'K';
+      return n.toLocaleString();
+    }
+
+    function relDate(iso) {
+      if (!iso) return '—';
+      const d = new Date(iso);
+      return d.toLocaleDateString('en-US', { year:'numeric', month:'short', day:'numeric' });
+    }
+
+    function ago(iso) {
+      if (!iso) return '';
+      const ms = Date.now() - new Date(iso).getTime();
+      const d = Math.floor(ms / 86400000);
+      if (d === 0) return 'today';
+      if (d === 1) return '1 day ago';
+      if (d < 30)  return d + ' days ago';
+      if (d < 365) return Math.floor(d/30) + ' mo ago';
+      return Math.floor(d/365) + ' yr ago';
+    }
+
+    async function fetchJSON(url) {
+      const r = await fetch(url, { headers: { 'Content-Type':'application/json' } });
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      return r.json();
+    }
+
+    /* ─────────────────────────────────────────────────
+       MAIN LOOKUP
+    ──────────────────────────────────────────────────*/
+
+    const input  = document.getElementById('usernameInput');
+    const btn    = document.getElementById('searchBtn');
+    const status = document.getElementById('statusMsg');
+
+    input.addEventListener('keydown', e => { if (e.key === 'Enter') lookupPlayer(); });
+
+    function setStatus(msg, spin=false) {
+      status.innerHTML = spin ? `<span class="spinner"></span>${msg}` : msg;
+    }
+
+    async function lookupPlayer() {
+      const name = input.value.trim();
+      if (!name) { setStatus('⚠ Please enter a username.'); return; }
+
+      btn.disabled = true;
+      document.getElementById('profileSection').classList.remove('visible');
+      setStatus('Resolving username…', true);
+
+      try {
+        // 1. username → userId
+        const idRes = await fetchJSON(
+          `${PROXY}/v1/usernames/users`,
+          // POST
+        ).catch(() => null);
+
+        // Use POST for username lookup
+        const idResp = await fetch(`${PROXY}/v1/usernames/users`, {
+          method: 'POST',
+          headers: { 'Content-Type':'application/json' },
+          body: JSON.stringify({ usernames: [name], excludeBannedUsers: false })
+        });
+        const idData = await idResp.json();
+
+        if (!idData.data || idData.data.length === 0) {
+          setStatus(`❌ Player "<strong>${name}</strong>" not found.`);
+          btn.disabled = false;
+          return;
+        }
+
+        const user = idData.data[0];
+        const uid  = user.id;
+
+        setStatus('Fetching profile…', true);
+
+        // 2. full user info
+        const info = await fetchJSON(`${PROXY}/v1/users/${uid}`);
+
+        // 3. friends / followers / following counts
+        const [friendCount, followerCount, followingCount] = await Promise.all([
+          fetchJSON(`${PROXY_FRIENDS}/v1/users/${uid}/friends/count`).catch(() => ({count:0})),
+          fetchJSON(`${PROXY}/v1/users/${uid}/followers/count`).catch(() => ({count:0})),
+          fetchJSON(`${PROXY}/v1/users/${uid}/followings/count`).catch(() => ({count:0})),
+        ]);
+
+        // 4. avatar thumbnail
+        const thumbResp = await fetchJSON(
+          `${PROXY_THUMB}/v1/users/avatar-headshot?userIds=${uid}&size=150x150&format=Png&isCircular=false`
+        ).catch(() => ({data:[]}));
+        const thumbUrl = thumbResp.data?.[0]?.imageUrl || '';
+
+        // 5. recent badges (up to 12)
+        const badgeResp = await fetchJSON(
+          `${PROXY_BADGES}/v1/users/${uid}/badges?limit=12&sortOrder=Desc`
+        ).catch(() => ({data:[]}));
+
+        // 6. friends list (up to 8)
+        const friendsResp = await fetchJSON(
+          `${PROXY_FRIENDS}/v1/users/${uid}/friends?limit=8`
+        ).catch(() => ({data:[]}));
+        const friendIds = (friendsResp.data || []).slice(0,8).map(f=>f.id);
+
+        // 7. friend avatars
+        let friendThumbs = {};
+        if (friendIds.length) {
+          const ft = await fetchJSON(
+            `${PROXY_THUMB}/v1/users/avatar-headshot?userIds=${friendIds.join(',')}&size=75x75&format=Png&isCircular=false`
+          ).catch(() => ({data:[]}));
+          (ft.data || []).forEach(t => { friendThumbs[t.targetId] = t.imageUrl; });
+        }
+
+        // 8. presence (online status)
+        const presResp = await fetch(`${PROXY_PRESENCE}/v1/presence/users`, {
+          method:'POST',
+          headers:{'Content-Type':'application/json'},
+          body: JSON.stringify({ userIds: [uid] })
+        }).then(r=>r.json()).catch(()=>({userPresences:[]}));
+        const presence = presResp.userPresences?.[0];
+        const isOnline = presence?.userPresenceType > 0;
+
+        setStatus('');
+        renderProfile({
+          info, uid, thumbUrl,
+          friendCount: friendCount.count ?? 0,
+          followerCount: followerCount.count ?? 0,
+          followingCount: followingCount.count ?? 0,
+          badges: badgeResp.data || [],
+          friends: friendsResp.data || [],
+          friendThumbs,
+          isOnline,
+          presence
+        });
+
+      } catch(err) {
+        console.error(err);
+        setStatus('⚠ Something went wrong. Check the username and try again.');
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    /* ─────────────────────────────────────────────────
+       RENDER
+    ──────────────────────────────────────────────────*/
+
+    function renderProfile(d) {
+      const { info, uid, thumbUrl, friendCount, followerCount, followingCount,
+              badges, friends, friendThumbs, isOnline, presence } = d;
+
+      // avatar
+      const avatarImg = document.getElementById('avatarImg');
+      avatarImg.src = thumbUrl || 'https://www.roblox.com/headshot-thumbnail/image?userId='+uid+'&width=150&height=150&format=png';
+      avatarImg.onerror = () => { avatarImg.src='https://t6.rbxcdn.com/53d68b4e6ddd9f4b04c15513d29e3a66'; };
+
+      // status dot
+      const dot = document.getElementById('statusDot');
+      dot.className = 'status-dot ' + (isOnline ? 'online' : 'offline');
+
+      // username / display name
+      document.getElementById('profileUsername').textContent  = info.name;
+      document.getElementById('profileDisplayName').textContent =
+        info.displayName && info.displayName !== info.name ? `@${info.displayName}` : '';
+
+      // description
+      const desc = document.getElementById('profileDesc');
+      desc.textContent = info.description?.trim() || 'No profile description set.';
+
+      // meta row
+      const metaRow = document.getElementById('metaRow');
+      const accountAge = ago(info.created);
+      metaRow.innerHTML = `
+        <span class="meta-item">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+          Joined ${relDate(info.created)}
+        </span>
+        <span class="meta-item">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+          ${accountAge}
+        </span>
+        <span class="meta-item" style="color:${isOnline?'var(--green)':'var(--muted)'}">
+          <svg width="10" height="10" viewBox="0 0 10 10"><circle cx="5" cy="5" r="5" fill="${isOnline?'var(--green)':'var(--muted)'}"/></svg>
+          ${isOnline ? 'Online now' : 'Offline'}
+        </span>
+      `;
+
+      // roblox link
+      document.getElementById('robloxLink').href = `https://www.roblox.com/users/${uid}/profile`;
+
+      // stats
+      const statsGrid = document.getElementById('statsGrid');
+      const stats = [
+        { icon:'👥', value: fmt(friendCount),   label:'Friends'   },
+        { icon:'❤️', value: fmt(followerCount), label:'Followers' },
+        { icon:'📡', value: fmt(followingCount),label:'Following' },
+        { icon:'🏅', value: fmt(badges.length >= 12 ? '12+' : badges.length), label:'Badges' },
+        { icon:'🔑', value: '#' + uid, label:'User ID'   },
+        { icon:'📅', value: relDate(info.created), label:'Created' },
+      ];
+      statsGrid.innerHTML = stats.map(s => `
+        <div class="stat-card">
+          <div class="stat-icon">${s.icon}</div>
+          <div class="stat-value">${s.value}</div>
+          <div class="stat-label">${s.label}</div>
+        </div>
+      `).join('');
+
+      // badges
+      const badgesGrid = document.getElementById('badgesGrid');
+      const badgesTitle = document.getElementById('badgesTitle');
+      if (badges.length === 0) {
+        badgesTitle.textContent = 'Recent Badges';
+        badgesGrid.innerHTML = `<div class="empty-state">No badges found for this player.</div>`;
+      } else {
+        badgesTitle.textContent = `Recent Badges (${badges.length})`;
+        badgesGrid.innerHTML = badges.map(b => {
+          const imgUrl = b.displayIconImageId
+            ? `https://tr.rbxcdn.com/${b.displayIconImageId}/150/150/Image/Png`
+            : '';
+          return `
+            <div class="badge-card">
+              <img src="${imgUrl}" alt="${b.displayName}" onerror="this.src=''" />
+              <div class="badge-info">
+                <div class="badge-name" title="${b.displayName}">${b.displayName || 'Badge'}</div>
+                <div class="badge-game">${b.statistics?.winRatePercentage != null ? 'Win rate: ' + (b.statistics.winRatePercentage*100).toFixed(1)+'%' : ''}</div>
+                <div class="badge-date">${relDate(b.created)}</div>
+              </div>
+            </div>`;
+        }).join('');
+      }
+
+      // friends
+      const friendsRow  = document.getElementById('friendsRow');
+      const friendsTitle = document.getElementById('friendsTitle');
+      const friendsList = d.friends || [];
+      if (friendsList.length === 0) {
+        friendsTitle.textContent = 'Friends';
+        friendsRow.innerHTML = `<div class="empty-state" style="width:100%">No friends found (private or empty list).</div>`;
+      } else {
+        friendsTitle.textContent = `Friends (showing ${Math.min(friendsList.length,8)})`;
+        friendsRow.innerHTML = friendsList.slice(0,8).map(f => {
+          const fThumb = friendThumbs[f.id] || '';
+          const fOnline = f.isOnline;
+          return `
+            <div class="friend-card">
+              <img src="${fThumb}" alt="${f.name}" onerror="this.src=''" />
+              <div class="friend-name">${f.name}</div>
+              <span class="friend-status ${fOnline ? 'online' : 'offline'}"></span>
+            </div>`;
+        }).join('');
+      }
+
+      // show
+      document.getElementById('profileSection').classList.add('visible');
+      document.getElementById('profileSection').scrollIntoView({ behavior:'smooth', block:'start' });
+    }
+  </script>
+</body>
+</html>
