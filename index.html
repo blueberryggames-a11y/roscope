@@ -304,16 +304,25 @@
 
     /* ── proxy health check on page load ── */
     async function checkProxy() {
-      const banner   = document.getElementById('proxyBanner');
-      const dot      = document.getElementById('bannerDot');
-      const text     = document.getElementById('bannerText');
+      const banner = document.getElementById('proxyBanner');
+      const dot    = document.getElementById('bannerDot');
+      const text   = document.getElementById('bannerText');
       try {
-        await fetch(`https://starlet-upbeat-outscore.ngrok-free.dev/proxy?url=${encodeURIComponent('https://users.roblox.com/v1/users/156')}`,
-          { signal: AbortSignal.timeout(4000), headers: { 'ngrok-skip-browser-warning': '1' } });
-        banner.className = 'ok';
-        dot.className    = 'banner-dot ok';
-        text.textContent = 'Proxy connected — API online';
-      } catch {
+        const res  = await fetch(
+          `https://starlet-upbeat-outscore.ngrok-free.dev/proxy?url=${encodeURIComponent('https://users.roblox.com/v1/users/156')}`,
+          { signal: AbortSignal.timeout(8000), headers: { 'ngrok-skip-browser-warning': '1' } }
+        );
+        const data = await res.json();
+        // As long as we got a JSON object back with an id field, proxy is working
+        if (data && (data.id || data.name)) {
+          banner.className = 'ok';
+          dot.className    = 'banner-dot ok';
+          text.textContent = 'Proxy connected — API online';
+        } else {
+          throw new Error('Unexpected response');
+        }
+      } catch (err) {
+        console.warn('Proxy check failed:', err);
         banner.className = 'down';
         dot.className    = 'banner-dot down';
         text.innerHTML   = 'API offline — make sure ngrok and the proxy server are running';
